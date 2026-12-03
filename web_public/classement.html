@@ -194,6 +194,10 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 4px rgba(47,1
   .podium{gap:8px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Intégré dans l'onglet Classements du site */
+body.embed{background:transparent;overflow:hidden}
+body.embed .wrap{padding:4px 22px 30px;max-width:none}
+body.embed .back-link{display:none}
 </style>
 </head>
 <body class="view3d">
@@ -207,7 +211,7 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 4px rgba(47,1
     <div class="head-right">
       <span class="chip" id="status"><span class="dot"></span><span id="statusTxt">Chargement…</span></span>
       <button class="btn small" id="viewBtn" title="Changer la vue">Vue plate</button>
-      <a class="btn small" href="/" style="text-decoration:none">◀ MyWii</a>
+      <a class="btn small back-link" href="/" style="text-decoration:none">◀ MyWii</a>
     </div>
   </header>
 
@@ -288,7 +292,11 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const colorFor = name => { let h=0; for (const ch of String(name)) h=(h*31+ch.charCodeAt(0))>>>0; return COLORS[h%COLORS.length]; };
 const initial = name => (String(name).trim()[0] || "?").toUpperCase();
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2));
-function toast(msg, err=false){ const t=$("#toast"); t.textContent=msg; t.className="toast show"+(err?" err":""); clearTimeout(t._h); t._h=setTimeout(()=>t.className="toast"+(err?" err":""),2200); }
+const EMBED = new URLSearchParams(location.search).has("embed") && window.parent !== window;
+if (EMBED) document.body.classList.add("embed");
+function toast(msg, err=false){
+  if (EMBED) { try{ parent.postMessage({type:"tournoi-toast",msg},location.origin); return; }catch{} }
+  const t=$("#toast"); t.textContent=msg; t.className="toast show"+(err?" err":""); clearTimeout(t._h); t._h=setTimeout(()=>t.className="toast"+(err?" err":""),2200); }
 function setStatus(kind, txt){ const c=$("#status"); c.className="chip "+kind; $("#statusTxt").textContent=txt; }
 
 /* Classement : points décroissants, puis série, puis pseudo. Ex-æquo = même rang (1,2,2,4). */
@@ -505,6 +513,12 @@ async function startSupabase(){
     if(document.hidden) return;
     try{ await sbLoad(); render(); setStatus("live","En direct"); }catch{ setStatus("err","Hors ligne"); }
   },4000);
+}
+
+if (EMBED) {
+  const sendH = () => { try{ parent.postMessage({type:"tournoi-height",h:document.documentElement.scrollHeight},location.origin); }catch{} };
+  new ResizeObserver(sendH).observe(document.body);
+  window.addEventListener("load", sendH);
 }
 
 (async()=>{
